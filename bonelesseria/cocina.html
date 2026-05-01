@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Dashboard - ¡Qué Bonelessería!</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .kanban-col { min-height: 80vh; background: #f8f9fa; border-radius: 12px; padding: 15px; }
+        .order-card { border-left: 4px solid transparent; }
+        .order-pending { border-left-color: #dc3545; }
+        .order-prep { border-left-color: #ffc107; }
+        .order-ready { border-left-color: #198754; }
+        .timer-danger { color: #dc3545; font-weight: bold; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        /* Menu Management */
+        .menu-product-card { border-radius: 16px; border: 1px solid rgba(0,0,0,0.06); overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
+        .menu-product-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+        .menu-product-card.inactive { opacity: 0.55; filter: grayscale(40%); }
+        .menu-product-img { width: 100%; height: 160px; object-fit: cover; background: #f0f0f0; }
+        .menu-product-img-placeholder { width: 100%; height: 160px; background: linear-gradient(135deg, #f0f0f0, #e0e0e0); display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 2.5rem; }
+        .toggle-active-btn { width: 48px; height: 26px; cursor: pointer; }
+        .img-preview-box { width: 100%; height: 180px; border-radius: 12px; overflow: hidden; background: #f5f5f5; display: flex; align-items: center; justify-content: center; border: 2px dashed #dee2e6; cursor: pointer; transition: border-color 0.2s; }
+        .img-preview-box:hover { border-color: #dc3545; }
+        .img-preview-box img { width: 100%; height: 100%; object-fit: cover; }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-dark shadow-sm">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand fw-bold" href="#"><i class="fas fa-fire-flame-curved text-danger me-2"></i>Cocina - Dashboard</a>
+            <div class="d-flex align-items-center">
+                <span id="userName" class="text-light me-3 small"></span>
+                <button class="btn btn-sm btn-outline-light" id="btnLogout">Cerrar Sesión</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container-fluid p-4">
+        <!-- Tabs Nav -->
+        <ul class="nav nav-pills mb-4" id="kitchenTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold px-4 rounded-pill" id="tab-active-btn" data-bs-toggle="pill" data-bs-target="#tab-active" type="button" role="tab">Operación Activa</button>
+            </li>
+            <li class="nav-item ms-2" role="presentation">
+                <button class="nav-link fw-bold px-4 rounded-pill" id="tab-menu-btn" data-bs-toggle="pill" data-bs-target="#tab-menu" type="button" role="tab"><i class="fas fa-utensils me-1"></i>Menú</button>
+            </li>
+            <li class="nav-item ms-2" role="presentation">
+                <button class="nav-link fw-bold px-4 rounded-pill" id="tab-history-btn" data-bs-toggle="pill" data-bs-target="#tab-history" type="button" role="tab">Historial</button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="kitchenTabsContent">
+            <!-- Tab 1: Kanban Activo -->
+            <div class="tab-pane fade show active" id="tab-active" role="tabpanel">
+                <div class="row g-3 flex-nowrap overflow-auto pb-2" style="min-height: 80vh;">
+                    <!-- Col 1: Pendientes -->
+                    <div class="col-12 col-md-4 col-xl-3" style="min-width: 300px;">
+                        <div class="kanban-col shadow-sm h-100">
+                            <h5 class="fw-bold mb-3"><i class="fas fa-bell text-danger me-2"></i>Nuevos (Máx 5m)</h5>
+                            <div id="colPending"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Col 2: En Preparación -->
+                    <div class="col-12 col-md-4 col-xl-3" style="min-width: 300px;">
+                        <div class="kanban-col shadow-sm h-100">
+                            <h5 class="fw-bold mb-3"><i class="fas fa-fire text-warning me-2"></i>Preparando (Máx 25m)</h5>
+                            <div id="colPrep"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 3: Listos -->
+                    <div class="col-12 col-md-4 col-xl-3" style="min-width: 300px;">
+                        <div class="kanban-col shadow-sm h-100">
+                            <h5 class="fw-bold mb-3"><i class="fas fa-check-circle text-success me-2"></i>Esperando Repartidor</h5>
+                            <div id="colReady"></div>
+                        </div>
+                    </div>
+
+                    <!-- Col 4: En Envío -->
+                    <div class="col-12 col-md-4 col-xl-3" style="min-width: 300px;">
+                        <div class="kanban-col shadow-sm h-100">
+                            <h5 class="fw-bold mb-3"><i class="fas fa-motorcycle text-primary me-2"></i>En Envío</h5>
+                            <div id="colTransit"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Historial -->
+            <div class="tab-pane fade" id="tab-history" role="tabpanel">
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4">
+                        <div class="row align-items-end mb-4 g-3">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-bold">Fecha Inicio</label>
+                                <input type="date" class="form-control" id="histStartDate">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-bold">Fecha Fin</label>
+                                <input type="date" class="form-control" id="histEndDate">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <button class="btn btn-dark w-100 fw-bold" id="btnFilterHistory"><i class="fas fa-search me-2"></i>Buscar Historial</button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Fecha / Hora</th>
+                                        <th>Cliente</th>
+                                        <th>Productos</th>
+                                        <th>Total</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTableBody">
+                                    <tr><td colspan="6" class="text-center text-muted py-4">Selecciona fechas y presiona Buscar.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Gestión de Menú -->
+            <div class="tab-pane fade" id="tab-menu" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="fas fa-utensils text-danger me-2"></i>Administrar Menú</h5>
+                        <p class="text-muted small mb-0">Agrega, edita y habilita/deshabilita productos del menú.</p>
+                    </div>
+                    <button class="btn btn-danger rounded-pill px-4 fw-bold shadow-sm" id="btnAddProduct"><i class="fas fa-plus me-2"></i>Nuevo Producto</button>
+                </div>
+                <div class="row g-4" id="menuProductsGrid">
+                    <div class="col-12 text-center py-5">
+                        <span class="spinner-border text-danger"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Evidence Modal -->
+    <div class="modal fade" id="evidenceModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Evidencia de Preparación</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4 text-center">
+                    <form id="evidenceForm">
+                        <input type="hidden" id="evOrderId">
+                        <input type="hidden" id="evType" value="preparacion">
+                        <i class="fas fa-camera fs-1 text-muted mb-3"></i>
+                        <p class="small text-muted mb-4">Sube hasta 5 fotos del proceso. Esto protege tu trabajo ante quejas.</p>
+                        <input type="file" class="form-control mb-3" id="evFile" accept="image/*" required capture="environment">
+                        <button type="submit" class="btn btn-warning w-100 fw-bold" id="btnUploadEv"><i class="fas fa-upload me-2"></i>Subir Foto</button>
+                    </form>
+                    <div id="evError" class="alert alert-danger mt-3 d-none small"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Create/Edit Modal -->
+    <div class="modal fade" id="productModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-0 px-4 pt-4 pb-0">
+                    <h5 class="modal-title fw-bold" id="productModalTitle">Nuevo Producto</h5>
+                    <button type="button" class="btn-close bg-light rounded-circle" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="productForm">
+                        <input type="hidden" id="prodId">
+                        
+                        <!-- Image Upload -->
+                        <div class="mb-4">
+                            <label class="form-label small fw-bold text-dark">Foto del Producto</label>
+                            <div class="img-preview-box" id="imgPreviewBox" onclick="document.getElementById('prodImage').click()">
+                                <div id="imgPlaceholder" class="text-center">
+                                    <i class="fas fa-camera fa-2x text-muted mb-2 d-block"></i>
+                                    <span class="small text-muted">Click para subir imagen</span>
+                                </div>
+                                <img id="imgPreview" class="d-none" alt="Preview">
+                            </div>
+                            <input type="file" class="d-none" id="prodImage" accept="image/*">
+                        </div>
+
+                        <!-- Name -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-dark">Nombre del Producto</label>
+                            <input type="text" class="form-control form-control-lg bg-light border-0 fs-6" id="prodName" placeholder="Ej: Boneless BBQ" required>
+                        </div>
+
+                        <!-- Price -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-dark">Precio (MXN)</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-0 fw-bold">$</span>
+                                <input type="number" step="0.01" min="0" class="form-control form-control-lg bg-light border-0 fs-6" id="prodPrice" placeholder="135.00" required>
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-4">
+                            <label class="form-label small fw-bold text-dark">Descripción</label>
+                            <textarea class="form-control bg-light border-0" id="prodDesc" rows="3" placeholder="Descripción corta del producto..."></textarea>
+                        </div>
+
+                        <div id="prodError" class="alert alert-danger small d-none border-0 rounded-3"></div>
+
+                        <button type="submit" class="btn btn-danger w-100 py-3 fw-bold fs-6 rounded-pill shadow-sm" id="btnSaveProduct">
+                            <i class="fas fa-save me-2"></i>Guardar Producto
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- SweetAlert2 para Alertas Modernas -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/cocina.js"></script>
+</body>
+</html>

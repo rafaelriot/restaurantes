@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡Qué Bonelessería!</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body class="bg-light">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top py-3">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-danger fs-4" href="#">
+                <i class="fas fa-fire-flame-curved me-2"></i>¡Qué Bonelessería!
+            </a>
+            <div class="d-flex align-items-center">
+                <span id="userGreeting" class="me-3 fw-medium text-secondary d-none"></span>
+                <button class="btn btn-outline-dark me-2 rounded-pill px-4" id="btnLoginTrigger" data-bs-toggle="modal" data-bs-target="#loginModal">Ingresar</button>
+                <button class="btn btn-outline-danger me-2 rounded-pill px-3 d-none" id="btnLogout"><i class="fas fa-sign-out-alt"></i></button>
+                <button class="btn btn-danger position-relative ms-2 rounded-circle" style="width: 45px; height: 45px;" type="button" data-bs-toggle="offcanvas" data-bs-target="#cartOffcanvas">
+                    <i class="fas fa-shopping-basket"></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-dark shadow-sm" id="cartBadge">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="container mt-5 mb-5 text-center">
+        <div class="py-5">
+            <h1 class="display-4 fw-bolder mb-3 text-dark tracking-tight">Los mejores boneless de la ciudad.</h1>
+            <p class="lead text-muted fw-medium">Crujientes, jugosos y directo a tu puerta.</p>
+        </div>
+    </header>
+
+    <!-- Order Tracking Section (Solo visible para clientes logueados con pedidos activos) -->
+    <section class="container mb-5 d-none" id="trackingSection">
+        <div class="d-flex align-items-center mb-4">
+            <div class="rounded-circle bg-danger bg-opacity-10 d-flex align-items-center justify-content-center me-3" style="width:48px;height:48px;">
+                <i class="fas fa-route text-danger fs-5"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold mb-0 text-dark">Seguimiento de Pedidos</h4>
+                <p class="text-muted small mb-0">Mira en tiempo real el estado de tu orden</p>
+            </div>
+        </div>
+        <div id="trackingOrders" class="d-flex flex-column gap-4">
+            <!-- Aquí se inyectan las tarjetas de tracking -->
+        </div>
+    </section>
+
+    <!-- Menu Section -->
+    <main class="container mb-5 pb-5">
+        <div class="row g-4" id="menuGrid">
+            <!-- Los productos se inyectan aquí via JS -->
+            <div class="col-12 text-center py-5">
+                <div class="spinner-border text-danger" role="status"></div>
+                <p class="mt-2 text-muted fw-medium">Preparando la freidora...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Offcanvas Cart -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="cartOffcanvas" aria-labelledby="cartOffcanvasLabel">
+        <div class="offcanvas-header border-bottom py-3">
+            <h5 class="offcanvas-title fw-bold" id="cartOffcanvasLabel"><i class="fas fa-shopping-basket me-2 text-danger"></i>Tu Pedido</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column bg-light p-3">
+            <div id="cartItems" class="flex-grow-1 overflow-auto pe-2">
+                <!-- Items del carrito -->
+            </div>
+            <div class="card border-0 shadow-sm mt-3 bg-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between fw-bold mb-2">
+                        <span class="text-secondary">Subtotal</span>
+                        <span id="cartSubtotal">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-muted small mb-3">
+                        <span>Costo de envío</span>
+                        <span>$30.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-bolder fs-5 mb-4 border-top pt-3">
+                        <span>Total</span>
+                        <span id="cartTotal" class="text-danger">$0.00</span>
+                    </div>
+                    <button class="btn btn-danger w-100 py-3 fw-bold rounded-3 shadow-sm" id="btnProceedCheckout" disabled>Continuar al Pago</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="modal fade" id="loginModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bold">Bienvenido</h5>
+                    <button type="button" class="btn-close bg-light rounded-circle" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4 pb-4">
+                    <p class="text-muted small mb-4">Ingresa con tu cuenta de cliente para ordenar.</p>
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-dark">Correo Electrónico</label>
+                            <input type="email" class="form-control form-control-lg bg-light border-0 fs-6" id="loginEmail" required value="cliente@bonelesseria.com">
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label small fw-bold text-dark">Contraseña</label>
+                            <input type="password" class="form-control form-control-lg bg-light border-0 fs-6" id="loginPassword" required value="12345">
+                        </div>
+                        <div id="loginError" class="text-danger small mb-3 d-none fw-medium text-center"></div>
+                        <button type="submit" class="btn btn-dark w-100 py-2 fw-bold rounded-pill">Entrar a Ordenar</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div class="modal fade" id="checkoutModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header bg-white border-0 px-4 pt-4">
+                    <h5 class="modal-title fw-bold fs-4">Finalizar Compra</h5>
+                    <button type="button" class="btn-close bg-light rounded-circle" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="checkoutForm">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-secondary mb-0">¿A dónde lo enviamos?</h6>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill d-none" id="btnNewAddress"><i class="fas fa-plus me-1"></i>Nueva</button>
+                        </div>
+                        
+                        <!-- Lista de Direcciones Guardadas -->
+                        <div id="savedAddressesContainer" class="mb-3 d-none">
+                            <div class="d-flex flex-wrap gap-2" id="savedAddressesList"></div>
+                        </div>
+
+                        <div class="mb-4" id="newAddressContainer">
+                            <textarea class="form-control bg-light border-0 mb-2" id="deliveryAddress" rows="2" placeholder="Ej. Av. Siempreviva 742, Casa azul." required></textarea>
+                            <div id="checkoutMap" class="rounded-3 border border-light shadow-sm" style="height: 250px; display: none;"></div>
+                            <small class="text-muted d-block mt-2"><i class="fas fa-map-marker-alt me-1 text-danger"></i>Puedes mover el pin para precisar tu ubicación exacta.</small>
+                            <input type="hidden" id="lat">
+                            <input type="hidden" id="lng">
+
+                            <div class="form-check mt-3" id="saveAddressGroup">
+                                <input class="form-check-input" type="checkbox" id="saveAddressCheck">
+                                <label class="form-check-label small fw-medium" for="saveAddressCheck">
+                                    Guardar esta dirección para mis próximas compras
+                                </label>
+                                <div id="aliasInputGroup" class="mt-2 d-none">
+                                    <input type="text" class="form-control form-control-sm border-0 bg-light" id="addressAlias" placeholder="Alias (Ej: Casa, Oficina)">
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" id="isDefaultCheck">
+                                        <label class="form-check-label text-muted" style="font-size: 0.8rem;" for="isDefaultCheck">Hacerla mi favorita (predeterminada)</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h6 class="fw-bold mb-3 text-secondary">Pago Seguro <span class="badge bg-danger ms-2 fw-medium">Simulado</span></h6>
+                        <div class="card bg-light border-0 mb-4 rounded-3">
+                            <div class="card-body">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="paymentMethod" id="payCard" checked>
+                                    <label class="form-check-label fw-medium" for="payCard"><i class="far fa-credit-card me-2 text-primary"></i>Tarjeta de Crédito o Débito</label>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12"><input type="text" class="form-control border-0" placeholder="0000 0000 0000 0000" required></div>
+                                    <div class="col-6"><input type="text" class="form-control border-0" placeholder="MM/YY" required></div>
+                                    <div class="col-6"><input type="text" class="form-control border-0" placeholder="CVC" required></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="checkoutError" class="alert alert-danger small d-none border-0 rounded-3"></div>
+                        
+                        <button type="submit" class="btn btn-danger w-100 py-3 fw-bold fs-5 rounded-pill shadow-sm" id="btnPlaceOrder">Pagar Orden</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div class="modal fade" id="successModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm text-center">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-body p-5">
+                    <div class="rounded-circle bg-success bg-opacity-10 d-inline-flex p-3 mb-4 text-success">
+                        <i class="fas fa-check fs-1"></i>
+                    </div>
+                    <h4 class="fw-bold text-dark">¡Orden Confirmada!</h4>
+                    <p class="text-muted mb-0 mt-2 small lh-base">Tu pedido ha sido enviado a la cocina. Ellos tienen <strong class="text-dark">5 minutos</strong> para aceptarlo y empezar a preparar.</p>
+                    <button type="button" class="btn btn-dark mt-4 w-100 rounded-pill fw-bold" data-bs-dismiss="modal">Entendido</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- SweetAlert2 para Notificaciones -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/client.js"></script>
+</body>
+</html>
