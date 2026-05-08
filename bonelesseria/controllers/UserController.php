@@ -9,15 +9,21 @@ class UserController {
     /**
      * Listar todos los usuarios con su rol (excepto admins)
      */
-    public function getAll($roleFilter = null) {
-        $query = "SELECT u.id, u.name, u.email, u.phone, u.role_id, u.bank_account, u.bank_name, u.is_active, u.created_at, r.name as role_name 
+    public function getAll($roleFilter = null, $businessId = null) {
+        $query = "SELECT u.id, u.name, u.email, u.phone, u.role_id, u.business_id, u.bank_account, u.bank_name, u.is_active, u.created_at, r.name as role_name 
                   FROM users u 
-                  JOIN roles r ON u.role_id = r.id";
+                  JOIN roles r ON u.role_id = r.id 
+                  WHERE 1=1";
         $params = [];
         
         if ($roleFilter) {
-            $query .= " WHERE u.role_id = ?";
+            $query .= " AND u.role_id = ?";
             $params[] = $roleFilter;
+        }
+
+        if ($businessId) {
+            $query .= " AND u.business_id = ?";
+            $params[] = $businessId;
         }
         
         $query .= " ORDER BY u.created_at DESC";
@@ -31,7 +37,7 @@ class UserController {
      */
     public function getById($id) {
         $stmt = $this->db->prepare(
-            "SELECT u.id, u.name, u.email, u.phone, u.role_id, u.bank_account, u.bank_name, u.is_active, u.created_at, r.name as role_name 
+            "SELECT u.id, u.name, u.email, u.phone, u.role_id, u.business_id, u.bank_account, u.bank_name, u.is_active, u.created_at, r.name as role_name 
              FROM users u 
              JOIN roles r ON u.role_id = r.id 
              WHERE u.id = ?"
@@ -154,27 +160,34 @@ class UserController {
     /**
      * Obtener estadísticas para el dashboard admin
      */
-    public function getStats() {
+    public function getStats($businessId = null) {
         $stats = [];
         
         // Total usuarios por rol
-        $stmt = $this->db->query("SELECT r.name, COUNT(u.id) as total FROM users u JOIN roles r ON u.role_id = r.id GROUP BY u.role_id ORDER BY u.role_id");
-        $stats['users_by_role'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $userQuery = "SELECT r.name, COUNT(u.id) as total FROM users u JOIN roles r ON u.role_id = r.id";
+        if ($businessId) $userQuery .= " WHERE u.business_id = $businessId";
+        $userQuery .= " GROUP BY u.role_id ORDER BY u.role_id";
+        $stats['users_by_role'] = $this->db->query($userQuery)->fetchAll(PDO::FETCH_ASSOC);
 
         // Total órdenes hoy
         $today = date('Y-m-d');
-        $stmt = $this->db->prepare("SELECT COUNT(*) as total FROM orders WHERE DATE(created_at) = ?");
+        $orderQuery = "SELECT COUNT(*) as total FROM orders WHERE DATE(created_at) = ?";
+        if ($businessId) $orderQuery .= " AND business_id = $businessId";
+        $stmt = $this->db->prepare($orderQuery);
         $stmt->execute([$today]);
         $stats['orders_today'] = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
 
         // Ventas hoy
-        $stmt = $this->db->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status = 'completado' AND DATE(created_at) = ?");
+        $salesQuery = "SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status = 'completado' AND DATE(created_at) = ?";
+        if ($businessId) $salesQuery .= " AND business_id = $businessId";
+        $stmt = $this->db->prepare($salesQuery);
         $stmt->execute([$today]);
         $stats['sales_today'] = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
 
         // Total productos activos
-        $stmt = $this->db->query("SELECT COUNT(*) as total FROM products WHERE is_active = 1");
-        $stats['active_products'] = $stmt->fetch(PDO::FETCH_ASSOC)['total'];
+        $prodQuery = "SELECT COUNT(*) as total FROM products WHERE is_active = 1";
+        if ($businessId) $prodQuery .= " AND business_id = $businessId";
+        $stats['active_products'] = $this->db->query($prodQuery)->fetch(PDO::FETCH_ASSOC)['total'];
 
         return $stats;
     }

@@ -10,7 +10,8 @@ $db = $database->getConnection();
 $controller = new ProductController($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $products = $controller->getAllActive();
+    $businessId = isset($_GET['business_id']) ? $_GET['business_id'] : null;
+    $products = $controller->getAllActive($businessId);
     echo json_encode($products);
 } else {
     http_response_code(405);

@@ -17,11 +17,12 @@ $endDate = isset($_GET['end_date']) ? $_GET['end_date'] . ' 23:59:59' : date('Y-
 $query = "SELECT o.*, u.name as customer_name 
           FROM orders o 
           JOIN users u ON o.customer_id = u.id 
-          WHERE o.status IN ('completado', 'rechazado') 
+          WHERE o.business_id = ? 
+          AND o.status IN ('completado', 'rechazado') 
           AND o.created_at BETWEEN ? AND ?
           ORDER BY o.created_at DESC";
 $stmt = $db->prepare($query);
-$stmt->execute([$startDate, $endDate]);
+$stmt->execute([$user['business_id'], $startDate, $endDate]);
 $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Agregar los items a cada orden

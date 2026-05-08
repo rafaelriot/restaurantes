@@ -13,7 +13,10 @@ $(document).ready(function() {
         else if (target === '#tab-drivers') loadUsers(2, '#driversTableContainer');
         else if (target === '#tab-kitchen') loadUsers(1, '#kitchenTableContainer');
         else if (target === '#tab-all') loadUsers(null, '#allUsersTableContainer');
+        else if (target === '#tab-businesses') loadBusinesses();
     });
+
+    $('#businessForm').submit(saveBusiness);
 
     $('#btnLogout').click(function() {
         localStorage.clear();
@@ -21,6 +24,27 @@ $(document).ready(function() {
     });
 
     $('#userForm').submit(saveUser);
+    
+    // Eventos para Usuarios
+    $(document).on('click', '.btn-new-user', function() {
+        openUserModal($(this).data('role'));
+    });
+
+    $(document).on('click', '.btn-edit-user', function() {
+        editUser($(this).data('id'));
+    });
+
+    $(document).on('change', '.toggle-user-status', function() {
+        toggleUser($(this).data('id'));
+    });
+
+    // Eventos para Negocios
+    $('#btnNewBusiness').click(openBusinessModal);
+
+    $(document).on('click', '.btn-edit-business', function() {
+        const d = $(this).data();
+        editBusiness(d.id, d.name, d.ownerId, d.phone, d.address, d.description);
+    });
 });
 
 function checkAuth() {
@@ -147,11 +171,11 @@ function loadUsers(roleFilter, containerSelector) {
                         <td>${statusBadge}</td>
                         <td>
                             <div class="d-flex align-items-center justify-content-end gap-2">
-                                <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="editUser(${u.id})">
+                                <button class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-edit-user" data-id="${u.id}">
                                     <i class="fas fa-pen me-1"></i>Editar
                                 </button>
                                 <div class="form-check form-switch mb-0">
-                                    <input class="form-check-input toggle-active-btn" type="checkbox" ${toggleChecked} onchange="toggleUser(${u.id})">
+                                    <input class="form-check-input toggle-user-status" type="checkbox" ${toggleChecked} data-id="${u.id}">
                                 </div>
                             </div>
                         </td>
@@ -198,7 +222,7 @@ function getRoleBadge(roleId, roleName) {
         3: 'fa-user',
         4: 'fa-user-shield'
     };
-    return `<span class="badge ${classes[roleId] || ''} rounded-pill px-3 py-1"><i class="fas ${icons[roleId] || 'fa-user'} me-1"></i>${roleName}</span>`;
+    return `<span class="badge role-badge ${classes[roleId] || ''} rounded-pill px-3 py-1"><i class="fas ${icons[roleId] || 'fa-user'} me-1"></i>${roleName}</span>`;
 }
 
 function maskAccount(account) {
@@ -224,6 +248,10 @@ function openUserModal(roleId) {
     $('#userBankAccount').val('');
     $('#userError').addClass('d-none');
     $('#btnSaveUser').html('<i class="fas fa-save me-2"></i>Guardar Usuario');
+    
+    // Cargar negocios para asignar
+    fetchBusinessesForSelect('#userBusinessId');
+    
     $('#userModal').modal('show');
 }
 
@@ -244,6 +272,10 @@ function editUser(id) {
             $('#passwordLabel').text('Nueva Contraseña (dejar vacío para no cambiar)');
             $('#userBankName').val(u.bank_name || '');
             $('#userBankAccount').val(u.bank_account || '');
+            
+            // Cargar negocios y seleccionar el actual
+            fetchBusinessesForSelect('#userBusinessId', u.business_id);
+            
             $('#userError').addClass('d-none');
             $('#btnSaveUser').html('<i class="fas fa-save me-2"></i>Guardar Cambios');
             $('#userModal').modal('show');
@@ -263,6 +295,7 @@ function saveUser(e) {
         email: $('#userEmail').val(),
         phone: $('#userPhone').val(),
         role_id: parseInt($('#userRoleId').val()),
+        business_id: $('#userBusinessId').val() ? parseInt($('#userBusinessId').val()) : null,
         bank_name: $('#userBankName').val(),
         bank_account: $('#userBankAccount').val()
     };
@@ -333,4 +366,156 @@ function refreshCurrentSection() {
     else if (activeTab === '#tab-kitchen') loadUsers(1, '#kitchenTableContainer');
     else if (activeTab === '#tab-all') loadUsers(null, '#allUsersTableContainer');
     else if (activeTab === '#tab-dashboard') loadStats();
+    else if (activeTab === '#tab-businesses') loadBusinesses();
+}
+
+// ==========================================
+// BUSINESS MANAGEMENT
+// ==========================================
+
+function loadBusinesses() {
+    const container = $('#businessesTableContainer');
+    container.html('<div class="text-center py-5"><span class="spinner-border text-danger"></span></div>');
+
+    $.ajax({
+        url: `${API_BASE}/businesses/manage.php`,
+        type: 'GET',
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+        success: function(businesses) {
+            let rows = '';
+            businesses.forEach(b => {
+                rows += `
+                    <tr>
+                        <td class="fw-bold">
+                            <div class="d-flex align-items-center">
+                                ${b.logo_url ? `<img src="/bonelesseria/${b.logo_url}" class="rounded-circle me-2" style="width:32px;height:32px;object-fit:cover;">` : '<div class="rounded-circle bg-light me-2" style="width:32px;height:32px;"></div>'}
+                                ${b.name}
+                            </div>
+                        </td>
+                        <td>${b.owner_name || '<span class="text-muted">Sin dueño</span>'}</td>
+                        <td><span class="small text-muted">${b.phone || ''}</span></td>
+                        <td>${b.created_at}</td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-edit-business" 
+                                data-id="${b.id}" 
+                                data-name="${b.name}" 
+                                data-owner-id="${b.owner_id || ''}"
+                                data-phone="${b.phone || ''}"
+                                data-address="${b.address || ''}"
+                                data-description="${b.description || ''}">
+                                <i class="fas fa-pen me-1"></i>Editar
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            container.html(`
+                <div class="admin-table-container bg-white shadow-sm border">
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Negocio</th>
+                                    <th>Dueño</th>
+                                    <th>Teléfono</th>
+                                    <th>Creado</th>
+                                    <th class="text-end">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `);
+        }
+    });
+}
+
+function openBusinessModal() {
+    $('#businessModalTitle').text('Nuevo Negocio');
+    $('#businessId').val('');
+    $('#businessName').val('');
+    $('#businessPhone').val('');
+    $('#businessAddress').val('');
+    $('#businessDesc').val('');
+    $('#businessLogo').val('');
+    fetchKitchenUsersForSelect('#businessOwnerId');
+    $('#businessModal').modal('show');
+}
+
+function editBusiness(id, name, ownerId, phone = '', address = '', desc = '') {
+    $('#businessModalTitle').text('Editar Negocio');
+    $('#businessId').val(id);
+    $('#businessName').val(name);
+    $('#businessPhone').val(phone);
+    $('#businessAddress').val(address);
+    $('#businessDesc').val(desc);
+    $('#businessLogo').val('');
+    fetchKitchenUsersForSelect('#businessOwnerId', ownerId);
+    $('#businessModal').modal('show');
+}
+
+function saveBusiness(e) {
+    e.preventDefault();
+    const id = $('#businessId').val();
+    const formData = new FormData();
+    formData.append('name', $('#businessName').val());
+    formData.append('owner_id', $('#businessOwnerId').val());
+    formData.append('phone', $('#businessPhone').val());
+    formData.append('address', $('#businessAddress').val());
+    formData.append('description', $('#businessDesc').val());
+    
+    if ($('#businessLogo')[0].files[0]) {
+        formData.append('logo', $('#businessLogo')[0].files[0]);
+    }
+
+    if (id) {
+        formData.append('id', id);
+        formData.append('_method', 'PUT');
+    }
+
+    $.ajax({
+        url: `${API_BASE}/businesses/manage.php`,
+        type: 'POST', // Usamos POST para enviar FormData (incluyendo _method PUT si es edición)
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+        processData: false,
+        contentType: false,
+        data: formData,
+        success: function() {
+            $('#businessModal').modal('hide');
+            loadBusinesses();
+            Swal.fire({ icon: 'success', title: 'Éxito', text: 'Negocio guardado.', timer: 1500, showConfirmButton: false });
+        }
+    });
+}
+
+function fetchBusinessesForSelect(selector, selectedId = null) {
+    $.ajax({
+        url: `${API_BASE}/businesses/manage.php`,
+        type: 'GET',
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+        success: function(businesses) {
+            let options = '<option value="">Seleccionar negocio...</option>';
+            businesses.forEach(b => {
+                options += `<option value="${b.id}" ${selectedId == b.id ? 'selected' : ''}>${b.name}</option>`;
+            });
+            $(selector).html(options);
+        }
+    });
+}
+
+function fetchKitchenUsersForSelect(selector, selectedId = null) {
+    $.ajax({
+        url: `${API_BASE}/users/manage.php?role_id=1`,
+        type: 'GET',
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+        success: function(users) {
+            let options = '<option value="">Sin dueño asignado</option>';
+            users.forEach(u => {
+                options += `<option value="${u.id}" ${selectedId == u.id ? 'selected' : ''}>${u.name} (${u.email})</option>`;
+            });
+            $(selector).html(options);
+        }
+    });
 }

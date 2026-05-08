@@ -8,6 +8,7 @@ let previousOrderStatuses = {}; // Para detectar cambios de estado (ej: en_domic
 
 $(document).ready(function () {
     checkAuth();
+    loadStores();
     loadProducts();
 
     // Eventos
@@ -129,21 +130,15 @@ function handleLogout() {
     checkAuth();
 }
 
-function loadProducts() {
+function loadProducts(businessId = null) {
+    let url = `${API_BASE}/products/index.php`;
+    if (businessId) url += `?business_id=${businessId}`;
+
     $.ajax({
-        url: `${API_BASE}/products/index.php`,
+        url: url,
         type: 'GET',
         success: function (data) {
             products = data;
-            if (products.length === 0) {
-                // Inyectamos Mock Data para la demostración si la DB está vacía
-                products = [
-                    { id: 1, name: "Papas Gajo", description: "Papas corte gajo crujientes, sazonadas con paprika y finas hierbas.", price: 65.00, image_url: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=600&q=80" },
-                    { id: 2, name: "Boneless Originales", description: "Jugosos boneless bañados en salsa Buffalo picante. Incluye aderezo Ranch y zanahoria.", price: 135.00, image_url: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=600&q=80" },
-                    { id: 3, name: "Boneless BBQ Ahumado", description: "Bañados en salsa BBQ dulce. Incluye aderezo Ranch y zanahoria.", price: 135.00, image_url: "https://images.unsplash.com/photo-1608039755401-74207cc5e284?auto=format&fit=crop&w=600&q=80" },
-                    { id: 4, name: "Boneless Mango Habanero", description: "La combinación perfecta de dulzor tropical y picor extremo. Incluye aderezo Ranch y zanahoria..", price: 145.00, image_url: "https://images.unsplash.com/photo-1524114664604-cd8133cd67ad?auto=format&fit=crop&w=600&q=80" }
-                ];
-            }
             renderMenu();
         },
         error: function () {
@@ -152,31 +147,106 @@ function loadProducts() {
     });
 }
 
+function loadStores() {
+    $.ajax({
+        url: `${API_BASE}/products/businesses.php`,
+        type: 'GET',
+        success: function (data) {
+            renderStores(data);
+        }
+    });
+}
+
+function renderStores(stores) {
+    const grid = $('#storesGrid');
+    grid.empty();
+
+    // Opción "Todas las Tiendas"
+    grid.append(`
+        <div class="col-6 col-md-3">
+            <div class="card store-card text-center p-3 border-0 shadow-sm rounded-4 h-100 active" onclick="filterByStore(null, this)">
+                <div class="rounded-circle bg-dark text-white d-inline-flex align-items-center justify-content-center mx-auto mb-2" style="width:50px;height:50px;">
+                    <i class="fas fa-border-all"></i>
+                </div>
+                <h6 class="fw-bold mb-0 small">Todas</h6>
+            </div>
+        </div>
+    `);
+
+    stores.forEach(s => {
+        let logo = s.logo_url || 'https://via.placeholder.com/100?text=Logo';
+        if (logo && !logo.startsWith('http')) {
+            logo = `/bonelesseria/${logo}`;
+        }
+        grid.append(`
+            <div class="col-6 col-md-3">
+                <div class="card store-card text-center p-3 border-0 shadow-sm rounded-4 h-100" onclick="filterByStore(${s.id}, this)">
+                    <img src="${logo}" class="rounded-circle mx-auto mb-2" style="width:50px;height:50px;object-fit:cover;">
+                    <h6 class="fw-bold mb-0 small text-truncate">${s.name}</h6>
+                </div>
+            </div>
+        `);
+    });
+}
+
+function filterByStore(id, element) {
+    $('.store-card').removeClass('active border border-danger');
+    $(element).addClass('active border border-danger');
+    
+    $('#menuGrid').html('<div class="col-12 text-center py-5"><div class="spinner-border text-danger"></div></div>');
+    loadProducts(id);
+}
+
 function renderMenu() {
     const grid = $('#menuGrid');
     grid.empty();
 
+    if (products.length === 0) {
+        grid.append('<div class="col-12 text-center py-5 text-muted"><p>No hay productos disponibles en esta tienda.</p></div>');
+        return;
+    }
+
+    // Agrupar productos por negocio
+    const groups = {};
     products.forEach(p => {
-        const img = p.image_url || 'https://via.placeholder.com/600x400?text=Sin+Imagen';
+        const bizName = p.business_name || '¡Qué Bonelessería!';
+        if (!groups[bizName]) groups[bizName] = [];
+        groups[bizName].push(p);
+    });
+
+    Object.keys(groups).forEach(bizName => {
+        // Encabezado del grupo (solo si hay más de un negocio o si es una vista filtrada)
         grid.append(`
-            <div class="col-12 col-md-6 col-lg-3">
-                <div class="card product-card h-100">
-                    <div class="product-img-wrapper">
-                        <img src="${img}" alt="${p.name}">
-                    </div>
-                    <div class="card-body d-flex flex-column p-4">
-                        <h5 class="card-title fw-bold mb-2 text-dark">${p.name}</h5>
-                        <p class="card-text small text-muted flex-grow-1 lh-sm">${p.description || ''}</p>
-                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-                            <span class="fs-5 fw-bolder text-dark">$${parseFloat(p.price).toFixed(2)}</span>
-                            <button class="btn btn-dark rounded-pill px-4 fw-medium shadow-sm btn-add-cart" data-id="${p.id}">
-                                Añadir
-                            </button>
+            <div class="col-12 mt-4 mb-2">
+                <h5 class="fw-bold text-dark d-flex align-items-center">
+                    <span class="badge bg-danger me-2" style="width:10px;height:24px;border-radius:4px;"></span>
+                    Menú de ${bizName}
+                </h5>
+            </div>
+        `);
+
+        groups[bizName].forEach(p => {
+            const img = p.image_url || 'https://via.placeholder.com/600x400?text=Sin+Imagen';
+            grid.append(`
+                <div class="col-12 col-md-6 col-lg-3">
+                    <div class="card product-card h-100">
+                        <div class="product-img-wrapper">
+                            <img src="${img}" alt="${p.name}">
+                        </div>
+                        <div class="card-body d-flex flex-column p-4">
+                            <h5 class="card-title fw-bold mb-2 text-dark">${p.name}</h5>
+                            <p class="card-text small text-muted flex-grow-1 lh-sm">${p.description || ''}</p>
+                            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                                <span class="fs-5 fw-bolder text-dark">$${parseFloat(p.price).toFixed(2)}</span>
+                                <button class="btn btn-dark rounded-pill px-4 fw-medium shadow-sm btn-add-cart" data-id="${p.id}">
+                                    Añadir
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        `);
+            `);
+        });
     });
 }
 
@@ -191,6 +261,7 @@ function addToCart() {
     } else {
         cart.push({
             product_id: product.id,
+            business_id: product.business_id,
             name: product.name,
             price: product.price,
             quantity: 1
@@ -300,6 +371,7 @@ function placeOrder(e) {
     const payload = {
         total_amount: total,
         delivery_address: address,
+        business_id: cart[0].business_id, // Tomamos el negocio del primer item para el MVP
         lat: $('#lat').val() || null,
         lng: $('#lng').val() || null,
         items: cart

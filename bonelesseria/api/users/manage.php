@@ -20,14 +20,22 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // GET: Listar usuarios o ver uno específico
 if ($method === 'GET') {
+    $businessId = ($user['role_id'] != 4) ? $user['business_id'] : null;
+
     // Stats del dashboard
     if (isset($_GET['stats'])) {
-        echo json_encode($controller->getStats());
+        echo json_encode($controller->getStats($businessId));
         exit();
     }
     
     if (isset($_GET['id'])) {
         $result = $controller->getById($_GET['id']);
+        // Verificar que el usuario pertenezca al mismo negocio si no es super admin
+        if ($result && $businessId && $result['business_id'] != $businessId) {
+            http_response_code(403);
+            echo json_encode(["message" => "Acceso denegado a este usuario."]);
+            exit();
+        }
         if ($result) {
             echo json_encode($result);
         } else {
@@ -36,7 +44,7 @@ if ($method === 'GET') {
         }
     } else {
         $roleFilter = isset($_GET['role_id']) ? $_GET['role_id'] : null;
-        echo json_encode($controller->getAll($roleFilter));
+        echo json_encode($controller->getAll($roleFilter, $businessId));
     }
 }
 

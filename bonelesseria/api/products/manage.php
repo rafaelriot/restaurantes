@@ -20,8 +20,15 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // GET: Listar TODOS los productos (incluyendo inactivos)
 if ($method === 'GET') {
+    $businessId = $user['business_id'];
+
     if (isset($_GET['id'])) {
         $product = $controller->getById($_GET['id']);
+        if ($product && $product['business_id'] != $businessId) {
+            http_response_code(403);
+            echo json_encode(["message" => "Acceso denegado a este producto."]);
+            exit();
+        }
         if ($product) {
             echo json_encode($product);
         } else {
@@ -29,7 +36,7 @@ if ($method === 'GET') {
             echo json_encode(["message" => "Producto no encontrado."]);
         }
     } else {
-        echo json_encode($controller->getAll());
+        echo json_encode($controller->getAll($businessId));
     }
 }
 
@@ -40,6 +47,7 @@ elseif ($method === 'POST') {
         'description' => $_POST['description'] ?? '',
         'price' => $_POST['price'] ?? 0,
         'image_url' => $_POST['image_url'] ?? null,
+        'business_id' => $user['business_id'],
         'is_active' => $_POST['is_active'] ?? 1
     ];
 

@@ -13,7 +13,10 @@ $data = json_decode(file_get_contents("php://input"));
 
 if (!empty($data->email) && !empty($data->password)) {
     // Buscar usuario
-    $query = "SELECT id, name, role_id, password_hash FROM users WHERE email = ? LIMIT 1";
+    $query = "SELECT u.id, u.name, u.role_id, u.business_id, u.password_hash, b.name as business_name 
+              FROM users u 
+              LEFT JOIN businesses b ON u.business_id = b.id 
+              WHERE u.email = ? LIMIT 1";
     $stmt = $db->prepare($query);
     $stmt->execute([$data->email]);
     
@@ -23,10 +26,11 @@ if (!empty($data->email) && !empty($data->password)) {
         // Verificar contraseña
         if (password_verify($data->password, $row['password_hash'])) {
             // JWT Simulado para MVP (Base64 Encode)
-            // En un entorno real, usar Firebase/PHP-JWT
             $payload = [
                 "id" => $row['id'],
                 "role_id" => $row['role_id'],
+                "business_id" => $row['business_id'],
+                "business_name" => $row['business_name'],
                 "name" => $row['name'],
                 "exp" => time() + (86400 * 7) // 7 días
             ];
@@ -39,7 +43,9 @@ if (!empty($data->email) && !empty($data->password)) {
                 "user" => [
                     "id" => $row['id'],
                     "name" => $row['name'],
-                    "role_id" => $row['role_id']
+                    "role_id" => $row['role_id'],
+                    "business_id" => $row['business_id'],
+                    "business_name" => $row['business_name']
                 ]
             ]);
         } else {

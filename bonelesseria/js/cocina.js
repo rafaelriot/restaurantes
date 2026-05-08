@@ -60,6 +60,7 @@ function checkAuth() {
         return;
     }
     $('#userName').text(user.name);
+    $('#businessNameHeader').text(user.business_name || 'Sin negocio');
 }
 
 let activeOrders = [];

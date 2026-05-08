@@ -8,15 +8,22 @@ class ProductController {
         $this->db = $db;
     }
     
-    public function getAllActive() {
-        $query = "SELECT * FROM products WHERE is_active = 1 ORDER BY id DESC";
+    public function getAllActive($businessId = null) {
+        $query = "SELECT p.*, b.name as business_name 
+                  FROM products p 
+                  LEFT JOIN businesses b ON p.business_id = b.id 
+                  WHERE p.is_active = 1";
+        if ($businessId) $query .= " AND p.business_id = " . intval($businessId);
+        $query .= " ORDER BY p.id DESC";
         $stmt = $this->db->prepare($query);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getAll() {
-        $query = "SELECT * FROM products ORDER BY id DESC";
+    public function getAll($businessId = null) {
+        $query = "SELECT * FROM products";
+        if ($businessId) $query .= " WHERE business_id = $businessId";
+        $query .= " ORDER BY id DESC";
         $stmt = $this->db->prepare($query);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -39,13 +46,14 @@ class ProductController {
             }
 
             $stmt = $this->db->prepare(
-                "INSERT INTO products (name, description, price, image_url, is_active) VALUES (?, ?, ?, ?, ?)"
+                "INSERT INTO products (name, description, price, image_url, business_id, is_active) VALUES (?, ?, ?, ?, ?, ?)"
             );
             $stmt->execute([
                 $data['name'],
                 $data['description'] ?? '',
                 $data['price'],
                 $imageUrl ?? ($data['image_url'] ?? null),
+                $data['business_id'] ?? null,
                 isset($data['is_active']) ? $data['is_active'] : 1
             ]);
 

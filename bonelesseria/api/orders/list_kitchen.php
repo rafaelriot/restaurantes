@@ -14,10 +14,11 @@ $db = $database->getConnection();
 $query = "SELECT o.*, u.name as customer_name 
           FROM orders o 
           JOIN users u ON o.customer_id = u.id 
-          WHERE o.status IN ('pendiente', 'en_preparacion', 'listo', 'voy_restaurante', 'en_restaurante', 'en_camino', 'en_domicilio') 
+          WHERE o.business_id = ? 
+          AND o.status IN ('pendiente', 'en_preparacion', 'listo', 'voy_restaurante', 'en_restaurante', 'en_camino', 'en_domicilio') 
           ORDER BY o.created_at ASC";
 $stmt = $db->prepare($query);
-$stmt->execute();
+$stmt->execute([$user['business_id']]);
 $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Agregar los items a cada orden

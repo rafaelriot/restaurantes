@@ -11,9 +11,25 @@
         .stat-card { border-radius: 16px; border: 1px solid rgba(0,0,0,0.06); transition: transform 0.2s; }
         .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
         .admin-table-container { background: #fff; border-radius: 16px; border: 1px solid rgba(0,0,0,0.06); overflow: hidden; }
-        .table thead th { background: #f8f9fa; border-bottom: 2px solid #eee; padding: 15px; font-weight: 700; color: #444; }
-        .table tbody td { padding: 15px; vertical-align: middle; }
+        .table thead th { 
+            background: #f8f9fa; 
+            border-bottom: 2px solid #eee; 
+            padding: 15px; 
+            font-weight: 700; 
+            color: #444;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .table tbody td { padding: 15px; vertical-align: middle; font-size: 0.95rem; }
+        
+        /* Role Badges */
         .role-badge { font-size: 0.75rem; padding: 6px 12px; font-weight: 600; }
+        .role-badge-cocina { background-color: rgba(255, 193, 7, 0.2) !important; color: #856404 !important; }
+        .role-badge-moto { background-color: rgba(13, 110, 253, 0.15) !important; color: #004085 !important; }
+        .role-badge-cliente { background-color: rgba(25, 135, 84, 0.15) !important; color: #155724 !important; }
+        .role-badge-admin { background-color: rgba(220, 53, 69, 0.15) !important; color: #721c24 !important; }
+        
         .toggle-active-btn { width: 48px; height: 26px; cursor: pointer; }
     </style>
 </head>
@@ -45,6 +61,9 @@
             <li class="nav-item ms-2" role="presentation">
                 <button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-all" type="button" role="tab"><i class="fas fa-users me-1"></i>Todos</button>
             </li>
+            <li class="nav-item ms-2" role="presentation">
+                <button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-businesses" type="button" role="tab"><i class="fas fa-store me-1"></i>Negocios</button>
+            </li>
         </ul>
 
         <div class="tab-content">
@@ -59,7 +78,7 @@
             <div class="tab-pane fade" id="tab-drivers" role="tabpanel">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h4 class="fw-bold mb-0">Gestión de Repartidores</h4>
-                    <button class="btn btn-danger rounded-pill px-4" onclick="openUserModal(2)">
+                    <button class="btn btn-danger rounded-pill px-4 btn-new-user" data-role="2">
                         <i class="fas fa-plus me-2"></i>Nuevo Repartidor
                     </button>
                 </div>
@@ -70,7 +89,7 @@
             <div class="tab-pane fade" id="tab-kitchen" role="tabpanel">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h4 class="fw-bold mb-0">Personal de Cocina</h4>
-                    <button class="btn btn-danger rounded-pill px-4" onclick="openUserModal(1)">
+                    <button class="btn btn-danger rounded-pill px-4 btn-new-user" data-role="1">
                         <i class="fas fa-plus me-2"></i>Nuevo Cocina
                     </button>
                 </div>
@@ -81,6 +100,17 @@
             <div class="tab-pane fade" id="tab-all" role="tabpanel">
                 <h4 class="fw-bold mb-4">Registro Total de Usuarios</h4>
                 <div id="allUsersTableContainer"></div>
+            </div>
+
+            <!-- Tab: Negocios -->
+            <div class="tab-pane fade" id="tab-businesses" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h4 class="fw-bold mb-0">Gestión de Negocios</h4>
+                    <button class="btn btn-danger rounded-pill px-4" id="btnNewBusiness">
+                        <i class="fas fa-plus me-2"></i>Nuevo Negocio
+                    </button>
+                </div>
+                <div id="businessesTableContainer"></div>
             </div>
         </div>
     </div>
@@ -114,6 +144,12 @@
                                 <label class="form-label small fw-bold" id="passwordLabel">Contraseña</label>
                                 <input type="password" class="form-control rounded-3" id="userPassword">
                             </div>
+                            <div class="col-md-6" id="businessSelectGroup">
+                                <label class="form-label small fw-bold">Negocio Asignado</label>
+                                <select class="form-select rounded-3" id="userBusinessId">
+                                    <!-- Cargado por JS -->
+                                </select>
+                            </div>
                         </div>
 
                         <!-- Datos Bancarios -->
@@ -143,6 +179,60 @@
                         <button type="submit" class="btn btn-danger w-100 py-3 fw-bold rounded-pill shadow-sm mt-4" id="btnSaveUser">Guardar Usuario</button>
                     </form>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Negocios -->
+    <div class="modal fade" id="businessModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-0 px-4 pt-4 pb-0">
+                    <h5 class="modal-title fw-bold" id="businessModalTitle">Nuevo Negocio</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="businessForm">
+                        <input type="hidden" id="businessId">
+                        
+                        <!-- Logo Upload -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Logo del Negocio</label>
+                            <input type="file" class="form-control rounded-3" id="businessLogo" accept="image/*">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Nombre del Negocio</label>
+                            <input type="text" class="form-control rounded-3" id="businessName" required>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Teléfono de contacto</label>
+                                <input type="text" class="form-control rounded-3" id="businessPhone">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Dueño (Opcional)</label>
+                                <select class="form-select rounded-3" id="businessOwnerId">
+                                    <option value="">Sin dueño asignado</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Dirección Física</label>
+                            <input type="text" class="form-control rounded-3" id="businessAddress">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Descripción del Negocio</label>
+                            <textarea class="form-control rounded-3" id="businessDesc" rows="3"></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-danger w-100 py-3 fw-bold rounded-pill shadow-sm mt-4">Guardar Negocio</button>
+                    </form>
+                </div>
+
             </div>
         </div>
     </div>

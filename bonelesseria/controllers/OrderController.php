@@ -13,13 +13,13 @@ class OrderController {
             $this->db->beginTransaction();
             
             // 1. Crear Orden Principal
-            $query = "INSERT INTO orders (customer_id, total_amount, delivery_fee, delivery_address, lat, lng) VALUES (?, ?, ?, ?, ?, ?)";
+            $query = "INSERT INTO orders (customer_id, business_id, total_amount, delivery_fee, delivery_address, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?)";
             $stmt = $this->db->prepare($query);
             // Delivery fee simulado fijo o calculado (Ej: 30.00)
             $deliveryFee = isset($data->delivery_fee) ? $data->delivery_fee : 30.00;
             $lat = isset($data->lat) && $data->lat !== '' ? $data->lat : null;
             $lng = isset($data->lng) && $data->lng !== '' ? $data->lng : null;
-            $stmt->execute([$data->customer_id, $data->total_amount, $deliveryFee, $data->delivery_address, $lat, $lng]);
+            $stmt->execute([$data->customer_id, $data->business_id, $data->total_amount, $deliveryFee, $data->delivery_address, $lat, $lng]);
             $orderId = $this->db->lastInsertId();
             
             // 2. Insertar Items del Carrito
